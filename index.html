@@ -1,4 +1,225 @@
-function showMessage(text, isError = false) {
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EXCHANGE — обмен валют</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #f4f1e8;
+      --surface: #fffefa;
+      --ink: #1c2520;
+      --muted: #59645d;
+      --line: #dedfd4;
+      --green: #245c45;
+      --forest: #173a2d;
+      --mint: #e8f1e8;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    .wrap { width: min(1120px, calc(100% - 40px)); margin-inline: auto; }
+    header { background: var(--surface); border-bottom: 1px solid var(--line); }
+    .bar, .account { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .bar { min-height: 76px; justify-content: space-between; padding-block: 12px; }
+    .logo { color: var(--forest); font-weight: 850; letter-spacing: .13em; }
+
+    .pill {
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: var(--mint);
+      color: var(--forest);
+      font-size: .875rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 24px;
+      padding-block: clamp(24px, 5vw, 56px);
+    }
+
+    .side { display: grid; gap: 20px; }
+
+    .card {
+      min-width: 0;
+      padding: clamp(20px, 3.2vw, 36px);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--surface);
+      box-shadow: 0 8px 28px rgb(34 43 31 / 5%);
+    }
+
+    h1, h2 { margin: 0; line-height: 1.12; }
+    h1 { margin-bottom: 26px; font-size: clamp(1.9rem, 4vw, 2.75rem); letter-spacing: -.05em; }
+    h2 { margin-bottom: 16px; font-size: 1.25rem; letter-spacing: -.02em; }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    label { display: block; font-size: .875rem; font-weight: 650; }
+
+    .field {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      min-height: 50px;
+      margin: 6px 0 18px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #f8f8f2;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 8px 16px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      background: var(--green);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .btn:hover { background: #194733; }
+    .btn.secondary { border-color: var(--line); background: transparent; color: var(--forest); font-size: .875rem; }
+    .btn.secondary:hover { background: var(--mint); }
+    .btn.primary { width: 100%; min-height: 52px; }
+    .btn:disabled { opacity: .6; cursor: default; }
+    .btn:focus-visible, .field:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+    .muted, #estimate { color: var(--muted); }
+    #estimate, #message, #historyStatus { font-size: .875rem; }
+    #message { margin-bottom: 0; color: var(--forest); }
+    #message.error { color: #942e24; }
+    .rates-card { border-color: var(--forest); background: var(--forest); color: #f7fbf6; }
+    .rates-card .muted { color: #c3d8cd; }
+    .rates, .history { margin: 0; padding: 0; list-style: none; }
+    .rates li, .history li { padding: 10px 0; overflow-wrap: anywhere; }
+    .rates li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; }
+    .rates li + li { border-top: 1px solid rgb(255 255 255 / 18%); }
+    .history li + li { border-top: 1px solid var(--line); }
+    .history small { display: block; color: var(--muted); }
+
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .side { gap: 16px; }
+    }
+
+    @media (max-width: 480px) {
+      .wrap { width: calc(100% - 28px); }
+      .pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="logo">EXCHANGE</div>
+      <div class="account">
+        <a id="supportLink" class="btn secondary" target="_blank" rel="noopener noreferrer" hidden>Поддержка</a>
+        <span id="profile" class="pill" hidden></span>
+        <button id="authButton" class="btn secondary" type="button" disabled>Войти через Telegram</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <section class="card" aria-labelledby="exchangeTitle">
+      <h1 id="exchangeTitle">Обмен валют</h1>
+      <form id="exchangeForm">
+        <div class="pair">
+          <div>
+            <label for="fromCurrency">Отдаёте</label>
+            <select class="field" id="fromCurrency" required>
+              <option value="RUB">RUB — российский рубль</option>
+              <option value="TON">TON</option>
+              <option value="USDT">USDT</option>
+            </select>
+          </div>
+          <div>
+            <label for="toCurrency">Получаете</label>
+            <select class="field" id="toCurrency" required>
+              <option value="USDT">USDT</option>
+              <option value="TON">TON</option>
+              <option value="RUB">RUB — российский рубль</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="amount">Сумма</label>
+        <input class="field" id="amount" type="number" step="any"
+          inputmode="decimal" placeholder="Например, 100000" required>
+
+        <label for="payMethod">Предпочтительный способ оплаты</label>
+        <select class="field" id="payMethod" required>
+          <option value="">Выберите способ оплаты</option>
+          <option value="Банковская карта — через платёжного провайдера">Банковская карта</option>
+          <option value="Tonkeeper — TON / USDT в выбранной сети">Tonkeeper</option>
+          <option value="Telegram Wallet — поддерживаемый актив">Telegram Wallet</option>
+        </select>
+
+        <p id="estimate" aria-live="polite"></p>
+        <p class="muted">Способ оплаты и итоговую сумму оператор подтвердит после проверки заявки.</p>
+        <button id="submitButton" class="btn primary" type="submit" disabled>Начать сделку</button>
+        <p id="message" role="status"></p>
+      </form>
+    </section>
+
+    <aside class="side" aria-label="Курсы и заявки">
+      <section class="card rates-card" aria-labelledby="ratesTitle">
+        <h2 id="ratesTitle">Курсы валют</h2>
+        <ul class="rates">
+          <li><span class="muted">USD / RUB</span><strong id="rate-usd">Загрузка…</strong></li>
+          <li><span class="muted">EUR / RUB</span><strong id="rate-eur">Загрузка…</strong></li>
+          <li><span class="muted">USDT / RUB</span><strong id="rate-usdt">Загрузка…</strong></li>
+        </ul>
+      </section>
+
+      <section class="card" aria-labelledby="historyTitle">
+        <h2 id="historyTitle">История заявок</h2>
+        <p id="historyStatus" class="muted" role="status">Войдите, чтобы увидеть свои заявки.</p>
+        <ul id="history" class="history"></ul>
+        <button id="refreshButton" class="btn secondary" type="button" hidden>Обновить</button>
+      </section>
+    </aside>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = 'https://ckcswfutgpakaaygjkgo.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_fLAKKyjhcYcubZ3myuyVGg_-ukFc52f';
+    const AUTH_PROVIDER = 'custom:telegram';
+    const SUPPORT_URL = ''; // Вставь сюда ссылку https://t.me/имя_поддержки
+
+    const $ = id => document.getElementById(id);
+    const rateCodes = ['USD', 'EUR', 'USDT'];
+    const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 8 });
+    const formatRub = new Intl.NumberFormat('ru-RU', {
+      style: 'currency',
+      currency: 'RUB'
+    });
+
+    const rates = new Map([['RUB', 1]]);
+    let session = null;
+    let submitting = false;
+    let historyVersion = 0;
+
+    function showMessage(text, isError = false) {
       $('message').textContent = text;
       $('message').classList.toggle('error', isError);
     }
@@ -20,9 +241,9 @@ function showMessage(text, isError = false) {
 
       if (from === to) {
         estimate.textContent = 'Выберите разные валюты.';
-      } else if (!Number.isFinite(amount)  amount <= 0) {
+      } else if (!Number.isFinite(amount) || amount <= 0) {
         estimate.textContent = 'Введите сумму для предварительного расчёта.';
-      } else if (!fromRate  !toRate) {
+      } else if (!fromRate || !toRate) {
         estimate.textContent = 'Курс для этой пары сейчас недоступен.';
       } else {
         const total = amount * (fromRate / toRate);
@@ -116,7 +337,7 @@ function showMessage(text, isError = false) {
           const details = document.createElement('small');
 
           title.textContent =
-            ${format.format(Number(row.amount))} ${row.from_currency} → ${row.to_currency};
+            `${format.format(Number(row.amount))} ${row.from_currency} → ${row.to_currency}`;
           details.textContent = [row.status, row.payment_status].filter(Boolean).join(' · ');
           item.append(title, details);
           history.append(item);
@@ -147,8 +368,8 @@ function showMessage(text, isError = false) {
         authButton.disabled = false;
         authButton.textContent = session ? 'Выйти' : 'Войти через Telegram';
         profile.hidden = !session;
-        profile.textContent = metadata.full_name  metadata.name
-           (metadata.username ? '@' + metadata.username : 'Личный кабинет');
+        profile.textContent = metadata.full_name || metadata.name
+          || (metadata.username ? '@' + metadata.username : 'Личный кабинет');
 
         submitButton.disabled = submitting;
         void refreshHistory();
@@ -181,7 +402,7 @@ function showMessage(text, isError = false) {
         showMessage('');
         const { from, to, amount, paymentMethod } = getExchangeInput();
 
-        if (from === to  !Number.isFinite(amount)  amount <= 0) {
+        if (from === to || !Number.isFinite(amount) || amount <= 0) {
           showMessage('Выберите разные валюты и введите положительную сумму.', true);
           return;
         }
@@ -226,7 +447,6 @@ function showMessage(text, isError = false) {
       });
 
       db.auth.onAuthStateChange((_event, nextSession) => {
-        // Выполняем запрос истории после завершения обработчика Supabase Auth.
         setTimeout(() => setSession(nextSession), 0);
       });
 
