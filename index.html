@@ -1,225 +1,244 @@
-<!doctype html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EXCHANGE — кабинет клиента</title>
-  <style>
-    * { box-sizing: border-box; }
 
-    body {
-      margin: 0;
-      background: #0b1020;
-      color: #edf2ff;
-      font: 1rem/1.5 Inter, system-ui, sans-serif;
+function showMessage(text, isError = false) {
+      $('message').textContent = text;
+      $('message').classList.toggle('error', isError);
     }
 
-    .wrap { width: min(100% - 32px, 1080px); margin-inline: auto; }
-    header { border-bottom: 1px solid #26314a; }
-    .bar, .account { display: flex; align-items: center; gap: 12px; }
-    .bar { min-height: 68px; justify-content: space-between; padding-block: 10px; }
-    .account { justify-content: flex-end; flex-wrap: wrap; }
-    .logo { font-weight: 900; letter-spacing: .15em; color: #91b9ff; }
-
-    .pill {
-      background: #17233d;
-      color: #c4d2ec;
-      border-radius: 999px;
-      padding: 8px 12px;
-      font-size: .875rem;
+    function getExchangeInput() {
+      return {
+        from: $('fromCurrency').value,
+        to: $('toCurrency').value,
+        amount: Number($('amount').value),
+        paymentMethod: $('payMethod').value
+      };
     }
 
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
-      gap: 20px;
-      align-items: start;
-      padding-block: 32px;
+    function updateEstimate() {
+      const { from, to, amount } = getExchangeInput();
+      const fromRate = rates.get(from);
+      const toRate = rates.get(to);
+      const estimate = $('estimate');
+
+      if (from === to) {
+        estimate.textContent = 'Выберите разные валюты.';
+      } else if (!Number.isFinite(amount)  amount <= 0) {
+        estimate.textContent = 'Введите сумму для предварительного расчёта.';
+      } else if (!fromRate  !toRate) {
+        estimate.textContent = 'Курс для этой пары сейчас недоступен.';
+      } else {
+        const total = amount * (fromRate / toRate);
+        estimate.textContent = Number.isFinite(total)
+          ? 'Ориентировочно к получению: ' + format.format(total) + ' ' + to
+          : 'Проверьте введённую сумму.';
+      }
     }
 
-    .side { display: grid; gap: 20px; }
-
-    .card {
-      background: #121b30;
-      border: 1px solid #263653;
-      border-radius: 18px;
-      padding: 24px;
-    }
-
-    h1, h2 { margin: 0; line-height: 1.2; }
-    h1 { margin-bottom: 24px; font-size: clamp(1.6rem, 3vw, 2rem); }
-    h2 { margin-bottom: 14px; font-size: 1.2rem; }
-    .muted { color: #b2c0dc; }
-    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    label { display: block; color: #c4d2ec; font-size: .875rem; }
-
-    .field {
-      display: block;
-      width: 100%;
-      min-width: 0;
-      margin: 6px 0 16px;
-      background: #0c1427;
-      border: 1px solid #344565;
-      border-radius: 10px;
-      color: #edf2ff;
-      padding: 10px 12px;
-      font: inherit;
-      color-scheme: dark;
-    }
-
-    .btn {
-      min-height: 44px;
-      background: #2c64d5;
-      color: #fff;
-      border: 1px solid transparent;
-      border-radius: 10px;
-      padding: 8px 14px;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .btn:hover { background: #2659bd; }
-    .btn.secondary { background: #192741; border-color: #344565; font-size: .875rem; }
-    .btn.secondary:hover { background: #243653; }
-    .btn.primary { width: 100%; margin-top: 16px; }
-    .btn:focus-visible, .field:focus-visible { outline: 2px solid #95c1ff; outline-offset: 3px; }
-    .notice { margin: 0; padding: 12px; background: #17233d; border-radius: 10px; font-size: .875rem; }
-    #summary { margin: 4px 0 12px; font-size: .875rem; }
-
-    .rates { list-style: none; margin: 0; padding: 0; }
-
-    .rates li {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 4px 12px;
-      padding: 10px 0;
-    }
-
-    .rates li + li { border-top: 1px solid #293650; }
-    .rates li:last-child { padding-bottom: 0; }
-    .rate { font-weight: 750; font-variant-numeric: tabular-nums; }
-
-    @media (max-width: 740px) {
-      .layout { grid-template-columns: minmax(0, 1fr); padding-block: 20px; }
-    }
-
-    @media (max-width: 470px) {
-      .bar { flex-wrap: wrap; gap: 8px; }
-      .account { justify-content: flex-start; gap: 8px; }
-      .card { padding: 18px; }
-      .pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="wrap bar">
-      <div class="logo">EXCHANGE</div>
-      <div class="account">
-        <button class="btn secondary" type="button" onclick="alert('Демо-раздел поддержки')">
-          Поддержка
-        </button>
-        <span class="pill">Профиль: Demo User</span>
-      </div>
-    </div>
-  </header>
-
-  <main class="wrap layout">
-    <section class="card" aria-labelledby="exchange-title">
-      <h1 id="exchange-title">Обмен валют</h1>
-
-      <div class="pair">
-        <div>
-          <label for="from">Отдаёте</label>
-          <select class="field" id="from">
-            <option>RUB — Российский рубль</option>
-            <option>TON</option>
-            <option>USDT (TON)</option>
-          </select>
-        </div>
-
-        <div>
-          <label for="to">Получаете</label>
-          <select class="field" id="to">
-            <option>USDT</option>
-            <option>TON</option>
-            <option>RUB</option>
-          </select>
-        </div>
-      </div>
-
-      <label for="amount">Сумма</label>
-      <input class="field" id="amount" type="number" placeholder="Например, 100000" value="100000">
-
-      <label for="pay">Способ оплаты</label>
-      <select class="field" id="pay">
-        <option>Банковская карта — через платёжного провайдера</option>
-        <option>Tonkeeper — TON / USDT в выбранной сети</option>
-        <option>Telegram Wallet — поддерживаемый актив</option>
-      </select>
-
-      <p class="muted" id="summary">Предварительный расчёт появится после подключения курсов.</p>
-      <p class="notice">Демо-режим. Платежи и переводы отключены. Не отправляйте реальные деньги или криптовалюту.</p>
-
-      <button class="btn primary" type="button" onclick="alert('Демо: заявка создана локально. Реальная оплата не выполняется.')">
-        Начать сделку
-      </button>
-    </section>
-
-    <aside class="side" aria-label="Курсы и операции">
-      <section class="card" aria-labelledby="rates-title">
-        <h2 id="rates-title">Курсы валют</h2>
-        <ul class="rates">
-          <li><span class="muted">USD / RUB</span><span class="rate" id="rate-usd">Загрузка...</span></li>
-          <li><span class="muted">EUR / RUB</span><span class="rate" id="rate-eur">Загрузка...</span></li>
-          <li><span class="muted">USDT / RUB</span><span class="rate" id="rate-usdt">Загрузка...</span></li>
-        </ul>
-      </section>
-
-      <section class="card" aria-labelledby="history-title">
-        <h2 id="history-title">История сделок</h2>
-        <p class="notice muted">Пока нет операций.</p>
-      </section>
-    </aside>
-  </main>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script>
-    const SUPABASE_URL = 'https://ckcswfutgpakaaygjkgo.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_fLAKKyjhcYcubZ3myuyVGg_-ukFc52f';
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    async function loadRates() {
-      const { data, error } = await db
-        .from('rates')
-        .select('currency, rate');
-
-      if (error) {
-        console.error('Ошибка загрузки курсов:', error);
+    async function start() {
+      if (!window.supabase) {
+        for (const code of rateCodes) $('rate-' + code.toLowerCase()).textContent = 'Недоступно';
+        showMessage('Сервис временно недоступен. Обновите страницу позже.', true);
         return;
       }
 
-      const rates = {};
+      const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      const form = $('exchangeForm');
+      const authButton = $('authButton');
+      const submitButton = $('submitButton');
+      const history = $('history');
+      const historyStatus = $('historyStatus');
 
-      data.forEach(item => {
-        rates[item.currency.toUpperCase()] = Number(item.rate);
-      });
+      if (SUPPORT_URL.startsWith('https://t.me/')) {
+        $('supportLink').href = SUPPORT_URL;
+        $('supportLink').hidden = false;
+      }
 
-      ['USD', 'EUR', 'USDT'].forEach(currency => {
-        const element = document.getElementById('rate-' + currency.toLowerCase());
+      async function loadRates() {
+        const { data, error } = await db.from('rates').select('currency, rate');
 
-        if (element && rates[currency] !== undefined) {
-          element.textContent = rates[currency].toLocaleString(
-            'ru-RU',
-            { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-          ) + ' ₽';
+        if (error) console.error('Ошибка загрузки курсов', error);
+
+        for (const row of data ?? []) {
+          const currency = String(row.currency).trim().toUpperCase();
+          const rate = Number(row.rate);
+          if (currency !== 'RUB' && Number.isFinite(rate) && rate > 0) {
+            rates.set(currency, rate);
+          }
+        }
+
+        for (const code of rateCodes) {
+          const rate = rates.get(code);
+          $('rate-' + code.toLowerCase()).textContent = rate
+            ? formatRub.format(rate)
+            : 'Недоступно';
+        }
+
+        updateEstimate();
+      }
+
+      async function refreshHistory() {
+        const version = ++historyVersion;
+        const user = session?.user;
+
+        history.replaceChildren();
+        historyStatus.hidden = false;
+        $('refreshButton').hidden = !user;
+
+        if (!user) {
+          historyStatus.textContent = 'Войдите, чтобы увидеть свои заявки.';
+          return;
+        }
+
+        historyStatus.textContent = 'Загружаем заявки…';
+
+        const { data, error } = await db.from('request')
+          .select('from_currency, to_currency, amount, status, payment_status, created_at')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false, nullsFirst: false })
+          .limit(30);
+
+        if (version !== historyVersion) return;
+
+        if (error) {
+          console.error('Ошибка загрузки заявок', error);
+          historyStatus.textContent = 'Не удалось загрузить заявки. Нажмите «Обновить».';
+          return;
+        }
+
+        if (!data?.length) {
+          historyStatus.textContent = 'У вас пока нет заявок.';
+          return;
+        }
+
+        historyStatus.hidden = true;
+
+        for (const row of data) {
+          const item = document.createElement('li');
+          const title = document.createElement('strong');
+          const details = document.createElement('small');
+
+          title.textContent =
+            ${format.format(Number(row.amount))} ${row.from_currency} → ${row.to_currency};
+          details.textContent = [row.status, row.payment_status].filter(Boolean).join(' · ');
+          item.append(title, details);
+          history.append(item);
+        }
+      }
+
+      async function signIn() {
+        const redirectTo = new URL(location.pathname, location.origin).href;
+        const { error } = await db.auth.signInWithOAuth({
+          provider: AUTH_PROVIDER,
+          options: { redirectTo }
+        });
+
+        if (error) {
+          console.error('Ошибка входа', error);
+          showMessage('Не удалось открыть вход через Telegram. Попробуйте позже.', true);
+          return false;
+        }
+
+        return true;
+      }
+
+      function setSession(nextSession) {
+        session = nextSession;
+        const profile = $('profile');
+        const metadata = session?.user?.user_metadata ?? {};
+
+        authButton.disabled = false;
+        authButton.textContent = session ? 'Выйти' : 'Войти через Telegram';
+        profile.hidden = !session;
+        profile.textContent = metadata.full_name  metadata.name
+           (metadata.username ? '@' + metadata.username : 'Личный кабинет');
+
+        submitButton.disabled = submitting;
+        void refreshHistory();
+      }
+
+      authButton.addEventListener('click', async () => {
+        authButton.disabled = true;
+
+        if (!session) {
+          if (!await signIn()) authButton.disabled = false;
+          return;
+        }
+
+        const { error } = await db.auth.signOut();
+        if (error) {
+          authButton.disabled = false;
+          showMessage('Не удалось выйти. Попробуйте ещё раз.', true);
+        } else {
+          showMessage('');
         }
       });
+
+      form.addEventListener('input', updateEstimate);
+      $('refreshButton').addEventListener('click', refreshHistory);
+
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (submitting) return;
+
+        showMessage('');
+        const { from, to, amount, paymentMethod } = getExchangeInput();
+
+        if (from === to  !Number.isFinite(amount)  amount <= 0) {
+          showMessage('Выберите разные валюты и введите положительную сумму.', true);
+          return;
+        }
+
+        submitting = true;
+        submitButton.disabled = true;
+        const user = session?.user;
+
+        try {
+          if (!user) {
+            if (await signIn()) showMessage('Завершите вход в Telegram, затем отправьте заявку.');
+            return;
+          }
+
+          const { error } = await db.from('request').insert({
+            user_id: user.id,
+            from_currency: from,
+            to_currency: to,
+            amount,
+            payment_method: paymentMethod
+          });
+
+          if (error) {
+            console.error('Ошибка отправки заявки', error);
+            showMessage(error.message === 'EXCHANGE_RATE_UNAVAILABLE'
+              ? 'Курс для этой пары сейчас недоступен.'
+              : 'Не удалось подтвердить отправку. Проверьте историю перед повторной попыткой.',
+              true);
+            return;
+          }
+
+          if (session?.user.id === user.id) {
+            $('amount').value = '';
+            updateEstimate();
+            showMessage('Заявка создана. Её статус появился в истории.');
+            await refreshHistory();
+          }
+        } finally {
+          submitting = false;
+          submitButton.disabled = false;
+        }
+      });
+
+      db.auth.onAuthStateChange((_event, nextSession) => {
+        // Выполняем запрос истории после завершения обработчика Supabase Auth.
+        setTimeout(() => setSession(nextSession), 0);
+      });
+
+      updateEstimate();
+      await loadRates();
     }
 
-    loadRates();
+    start().catch(error => {
+      console.error('Ошибка запуска', error);
+      showMessage('Сервис временно недоступен. Обновите страницу позже.', true);
+    });
   </script>
 </body>
 </html>
