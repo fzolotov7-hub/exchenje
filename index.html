@@ -1,71 +1,225 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EXCHANGE — кабинет клиента</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0b1020;color:#edf2ff;font:15px Inter,Arial,sans-serif}header{padding:22px 5vw;border-bottom:1px solid #26314a;display:flex;justify-content:space-between;align-items:center}.logo{font-weight:900;letter-spacing:3px;color:#75a7ff}.pill{background:#17233d;padding:9px 14px;border-radius:30px;color:#b9c9e8}main{max-width:1100px;margin:38px auto;padding:0 20px}.welcome{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}h1{font-size:30px;margin:0 0 8px}.muted{color:#8fa1c3}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:24px 0}.card{background:#121b30;border:1px solid #263653;border-radius:18px;padding:20px}.rate{font-size:25px;font-weight:800;margin-top:10px}.panel{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}.field{display:block;width:100%;background:#0c1427;border:1px solid #30405e;color:white;border-radius:10px;padding:13px;margin:8px 0 16px}label{color:#aebddd;font-size:13px}.btn{background:#3979ee;color:white;border:0;padding:14px 18px;border-radius:11px;font-weight:700;cursor:pointer;width:100%}.btn.secondary{background:#1b2944;margin-top:9px}.tag{color:#9ebaff;font-size:12px}.notice{background:#17233d;padding:13px;border-radius:12px;color:#aebddd;font-size:13px;line-height:1.5}@media(max-width:720px){.panel{grid-template-columns:1fr}}
-</style></head><body>
-<header><div class="logo">EXCHANGE</div><div class="pill">Демо-аккаунт · Клиент</div></header>
-<main><div class="welcome"><div><div class="tag">ЛИЧНЫЙ КАБИНЕТ</div><h1>Добро пожаловать!</h1><div class="muted">Создавайте заявки и следите за их статусом.</div></div><div class="pill">Профиль: Demo User</div></div>
-<div class="grid">
-<div class="card">
-<div class="muted">USD / RUB</div>
-<div class="rate" id="rate-usd">Загрузка...</div>
-</div>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EXCHANGE — кабинет клиента</title>
+  <style>
+    * { box-sizing: border-box; }
 
-<div class="card">
-<div class="muted">EUR / RUB</div>
-<div class="rate" id="rate-eur">Загрузка...</div>
-</div>
+    body {
+      margin: 0;
+      background: #0b1020;
+      color: #edf2ff;
+      font: 1rem/1.5 Inter, system-ui, sans-serif;
+    }
 
-<div class="card">
-<div class="muted">USDT / RUB</div>
-<div class="rate" id="rate-usdt">Загрузка...</div>
-</div>
-</div>
-<div class="panel"><section class="card"><div class="tag">НОВАЯ ЗАЯВКА</div><h2>Обмен валют</h2><label>Отдаёте</label><select class="field" id="from"><option>RUB — Российский рубль</option><option>TON</option><option>USDT (TON)</option></select><label>Получаете</label><select class="field" id="to"><option>USDT</option><option>TON</option><option>RUB</option></select><label>Сумма</label><input class="field" id="amount" type="number" placeholder="Например, 100000" value="100000"><label>Способ оплаты</label><select class="field" id="pay"><option>Банковская карта — через платёжного провайдера</option><option>Tonkeeper — TON / USDT в выбранной сети</option><option>Telegram Wallet — поддерживаемый актив</option></select><div class="notice">Демонстрация: курсы, платежи и переводы не подключены. Не отправляйте реальные деньги или криптовалюту.</div><p id="summary" class="muted">Предварительный расчёт появится после подключения курсов.</p><button class="btn" onclick="alert('Демо: заявка создана локально. Реальная оплата не выполняется.')">Начать сделку</button></section>
-<aside class="card"><div class="tag">МОИ ОПЕРАЦИИ</div><h2>История сделок</h2><div class="notice">Пока нет операций.</div><h3>Поддержка</h3><div class="muted">Если возник вопрос по заявке, обратитесь в поддержку.</div><button class="btn secondary" onclick="alert('Демо-раздел поддержки')">Открыть поддержку</button></aside></div></main>
+    .wrap { width: min(100% - 32px, 1080px); margin-inline: auto; }
+    header { border-bottom: 1px solid #26314a; }
+    .bar, .account { display: flex; align-items: center; gap: 12px; }
+    .bar { min-height: 68px; justify-content: space-between; padding-block: 10px; }
+    .account { justify-content: flex-end; flex-wrap: wrap; }
+    .logo { font-weight: 900; letter-spacing: .15em; color: #91b9ff; }
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    .pill {
+      background: #17233d;
+      color: #c4d2ec;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: .875rem;
+    }
 
-<script>
-const SUPABASE_URL = 'https://ckcswfutgpakaaygjkgo.supabase.co';
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+      padding-block: 32px;
+    }
 
-const SUPABASE_KEY = 'sb_publishable_fLAKKyjhcYcubZ3myuyVGg_-ukFc52f';
+    .side { display: grid; gap: 20px; }
 
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    .card {
+      background: #121b30;
+      border: 1px solid #263653;
+      border-radius: 18px;
+      padding: 24px;
+    }
 
-async function loadRates() {
-    const { data, error } = await db
+    h1, h2 { margin: 0; line-height: 1.2; }
+    h1 { margin-bottom: 24px; font-size: clamp(1.6rem, 3vw, 2rem); }
+    h2 { margin-bottom: 14px; font-size: 1.2rem; }
+    .muted { color: #b2c0dc; }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    label { display: block; color: #c4d2ec; font-size: .875rem; }
+
+    .field {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      margin: 6px 0 16px;
+      background: #0c1427;
+      border: 1px solid #344565;
+      border-radius: 10px;
+      color: #edf2ff;
+      padding: 10px 12px;
+      font: inherit;
+      color-scheme: dark;
+    }
+
+    .btn {
+      min-height: 44px;
+      background: #2c64d5;
+      color: #fff;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn:hover { background: #2659bd; }
+    .btn.secondary { background: #192741; border-color: #344565; font-size: .875rem; }
+    .btn.secondary:hover { background: #243653; }
+    .btn.primary { width: 100%; margin-top: 16px; }
+    .btn:focus-visible, .field:focus-visible { outline: 2px solid #95c1ff; outline-offset: 3px; }
+    .notice { margin: 0; padding: 12px; background: #17233d; border-radius: 10px; font-size: .875rem; }
+    #summary { margin: 4px 0 12px; font-size: .875rem; }
+
+    .rates { list-style: none; margin: 0; padding: 0; }
+
+    .rates li {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 12px;
+      padding: 10px 0;
+    }
+
+    .rates li + li { border-top: 1px solid #293650; }
+    .rates li:last-child { padding-bottom: 0; }
+    .rate { font-weight: 750; font-variant-numeric: tabular-nums; }
+
+    @media (max-width: 740px) {
+      .layout { grid-template-columns: minmax(0, 1fr); padding-block: 20px; }
+    }
+
+    @media (max-width: 470px) {
+      .bar { flex-wrap: wrap; gap: 8px; }
+      .account { justify-content: flex-start; gap: 8px; }
+      .card { padding: 18px; }
+      .pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="logo">EXCHANGE</div>
+      <div class="account">
+        <button class="btn secondary" type="button" onclick="alert('Демо-раздел поддержки')">
+          Поддержка
+        </button>
+        <span class="pill">Профиль: Demo User</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <section class="card" aria-labelledby="exchange-title">
+      <h1 id="exchange-title">Обмен валют</h1>
+
+      <div class="pair">
+        <div>
+          <label for="from">Отдаёте</label>
+          <select class="field" id="from">
+            <option>RUB — Российский рубль</option>
+            <option>TON</option>
+            <option>USDT (TON)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="to">Получаете</label>
+          <select class="field" id="to">
+            <option>USDT</option>
+            <option>TON</option>
+            <option>RUB</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="amount">Сумма</label>
+      <input class="field" id="amount" type="number" placeholder="Например, 100000" value="100000">
+
+      <label for="pay">Способ оплаты</label>
+      <select class="field" id="pay">
+        <option>Банковская карта — через платёжного провайдера</option>
+        <option>Tonkeeper — TON / USDT в выбранной сети</option>
+        <option>Telegram Wallet — поддерживаемый актив</option>
+      </select>
+
+      <p class="muted" id="summary">Предварительный расчёт появится после подключения курсов.</p>
+      <p class="notice">Демо-режим. Платежи и переводы отключены. Не отправляйте реальные деньги или криптовалюту.</p>
+
+      <button class="btn primary" type="button" onclick="alert('Демо: заявка создана локально. Реальная оплата не выполняется.')">
+        Начать сделку
+      </button>
+    </section>
+
+    <aside class="side" aria-label="Курсы и операции">
+      <section class="card" aria-labelledby="rates-title">
+        <h2 id="rates-title">Курсы валют</h2>
+        <ul class="rates">
+          <li><span class="muted">USD / RUB</span><span class="rate" id="rate-usd">Загрузка...</span></li>
+          <li><span class="muted">EUR / RUB</span><span class="rate" id="rate-eur">Загрузка...</span></li>
+          <li><span class="muted">USDT / RUB</span><span class="rate" id="rate-usdt">Загрузка...</span></li>
+        </ul>
+      </section>
+
+      <section class="card" aria-labelledby="history-title">
+        <h2 id="history-title">История сделок</h2>
+        <p class="notice muted">Пока нет операций.</p>
+      </section>
+    </aside>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = 'https://ckcswfutgpakaaygjkgo.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_fLAKKyjhcYcubZ3myuyVGg_-ukFc52f';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function loadRates() {
+      const { data, error } = await db
         .from('rates')
         .select('currency, rate');
 
-    if (error) {
+      if (error) {
         console.error('Ошибка загрузки курсов:', error);
         return;
-    }
+      }
 
-    const rates = {};
+      const rates = {};
 
-    data.forEach(item => {
+      data.forEach(item => {
         rates[item.currency.toUpperCase()] = Number(item.rate);
-    });
+      });
 
-    ['USD', 'EUR', 'USDT'].forEach(currency => {
-        const element = document.getElementById(
-            'rate-' + currency.toLowerCase()
-        );
+      ['USD', 'EUR', 'USDT'].forEach(currency => {
+        const element = document.getElementById('rate-' + currency.toLowerCase());
 
         if (element && rates[currency] !== undefined) {
-            element.textContent = rates[currency].toLocaleString(
-                'ru-RU',
-                { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-            ) + ' ₽';
+          element.textContent = rates[currency].toLocaleString(
+            'ru-RU',
+            { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+          ) + ' ₽';
         }
-    });
-}
+      });
+    }
 
-loadRates();
-</script>
-
-</body>                                                                                                                                                                                                                                                                                                                                                  </body></html>
+    loadRates();
+  </script>
+</body>
 </html>
-
